@@ -5,7 +5,10 @@ import {
   getClickBehaviorSidebarDashcard,
   getDashboardComplete,
   getDashboardHeaderParameters,
+  getEffectiveParameterValues,
   getEditingParameterId,
+  getHasUnappliedParameterValues,
+  getIsAutoApplyFilters,
   getIsEditingParameter,
   getIsSharing,
   getParameters,
@@ -460,6 +463,66 @@ describe("dashboard/selectors", () => {
       expect(cards[2].card.id).toBe(0);
       expect(cards[1].card.id).toBe(1);
       expect(cards[0].card.id).toBe(2);
+    });
+  });
+
+  describe("auto-apply filters and parameter values selectors", () => {
+    const PARAM_ID = "param_123";
+    const APPLIED_VALUE = ["applied_value"];
+    const DRAFT_VALUE = ["draft_value"];
+
+    describe("getIsAutoApplyFilters", () => {
+      it("should return true when auto_apply_filters is true", () => {
+        const state = chain(STATE)
+          .assocIn(["dashboard", "dashboards", 0, "auto_apply_filters"], true)
+          .value();
+        expect(getIsAutoApplyFilters(state)).toBe(true);
+      });
+
+      it("should return false when auto_apply_filters is false", () => {
+        const state = chain(STATE)
+          .assocIn(["dashboard", "dashboards", 0, "auto_apply_filters"], false)
+          .value();
+        expect(getIsAutoApplyFilters(state)).toBe(false);
+      });
+    });
+
+    describe("getHasUnappliedParameterValues", () => {
+      it("should return false when parameterValues and draftParameterValues are identical", () => {
+        const state = chain(STATE)
+          .assocIn(["dashboard", "parameterValues"], { [PARAM_ID]: APPLIED_VALUE })
+          .assocIn(["dashboard", "draftParameterValues"], { [PARAM_ID]: APPLIED_VALUE })
+          .value();
+        expect(getHasUnappliedParameterValues(state)).toBe(false);
+      });
+
+      it("should return true when draftParameterValues has a different value", () => {
+        const state = chain(STATE)
+          .assocIn(["dashboard", "parameterValues"], { [PARAM_ID]: APPLIED_VALUE })
+          .assocIn(["dashboard", "draftParameterValues"], { [PARAM_ID]: DRAFT_VALUE })
+          .value();
+        expect(getHasUnappliedParameterValues(state)).toBe(true);
+      });
+    });
+
+    describe("getEffectiveParameterValues", () => {
+      it("should return parameterValues when auto-apply is enabled", () => {
+        const state = chain(STATE)
+          .assocIn(["dashboard", "dashboards", 0, "auto_apply_filters"], true)
+          .assocIn(["dashboard", "parameterValues"], { [PARAM_ID]: APPLIED_VALUE })
+          .assocIn(["dashboard", "draftParameterValues"], { [PARAM_ID]: DRAFT_VALUE })
+          .value();
+        expect(getEffectiveParameterValues(state)).toEqual({ [PARAM_ID]: APPLIED_VALUE });
+      });
+
+      it("should return draftParameterValues when auto-apply is disabled", () => {
+        const state = chain(STATE)
+          .assocIn(["dashboard", "dashboards", 0, "auto_apply_filters"], false)
+          .assocIn(["dashboard", "parameterValues"], { [PARAM_ID]: APPLIED_VALUE })
+          .assocIn(["dashboard", "draftParameterValues"], { [PARAM_ID]: DRAFT_VALUE })
+          .value();
+        expect(getEffectiveParameterValues(state)).toEqual({ [PARAM_ID]: DRAFT_VALUE });
+      });
     });
   });
 });

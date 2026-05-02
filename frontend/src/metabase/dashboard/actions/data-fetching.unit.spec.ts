@@ -476,3 +476,76 @@ describe("reloadDashboardCards", () => {
     expect(getMaxConcurrent()).toBe(5);
   });
 });
+
+describe("fetchCardDataAction parameter values usage", () => {
+  it("should only use parameterValues (applied values) for generating query, NOT draftParameterValues", () => {
+    const PARAM_ID = "param1";
+    const APPLIED_VALUE = ["applied_value"];
+    const DRAFT_VALUE = ["draft_value"];
+
+    const DASHBOARD = createMockDashboard({
+      id: 1,
+      parameters: [
+        { id: PARAM_ID, name: "Param1", slug: "param1", type: "id" },
+      ],
+      dashcards: [
+        createMockDashboardCard({
+          parameter_mappings: [
+            {
+              card_id: 1,
+              parameter_id: PARAM_ID,
+              target: ["variable", ["template-tag", "foo"]],
+            },
+          ],
+        }),
+      ],
+    });
+    const dashcard = DASHBOARD.dashcards[0];
+    if (!isQuestionDashCard(dashcard)) {
+      throw new Error("Expected question dashcard");
+    }
+
+    let state: Partial<State> = {
+      dashboard: createMockDashboardState({
+        dashboardId: DASHBOARD.id,
+        dashboards: {
+          [DASHBOARD.id]: createMockStoreDashboard({
+            ...DASHBOARD,
+            dashboards: {
+              [DASHBOARD.id]: {
+                ...DASHBOARD,
+                dashcards: [dashcard.id],
+              },
+            },
+            dashcards: DASHBOARD.dashcards.map((dc) => dc.id),
+          }),
+        },
+        dashcards: { [dashcard.id]: dashcard },
+        parameterValues: { [PARAM_ID]: APPLIED_VALUE },
+        draftParameterValues: { [PARAM_ID]: DRAFT_VALUE },
+      }),
+      entities: createMockEntitiesState({
+        databases: [createSampleDatabase()],
+      }),
+      settings: createMockSettingsState(),
+    };
+
+    const getState = () => state;
+    const dispatch = createMockDispatch(getState);
+
+    fetchMock.post("/api/dashboard/1/dashcard/1/card/1/query", (url, options) => {
+      const body = JSON.parse((options as { body: string }).body || "{}");
+      const params = JSON.parse(body.parameters);
+      expect(params).toHaveProperty("param1");
+      expect(params.param1).toEqual(APPLIED_VALUE);
+      expect(params.param1).not.toEqual(DRAFT_VALUE);
+      return { data: [] };
+    });
+
+    fetchCardDataAction({
+      card: dashcard.card,
+      dashcard,
+      options: {},
+    })(dispatch as never, getState as never, {} as never);
+  });
+});
