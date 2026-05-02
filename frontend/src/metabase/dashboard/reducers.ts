@@ -11,7 +11,7 @@ import {
   REMOVE_CARD_FROM_DASH,
   REMOVE_PARAMETER,
   RESET_PARAMETERS,
-  SET_PARAMETER_VALUE,
+  SET_DRAFT_PARAMETER_VALUE,
   UNDO_REMOVE_CARD_FROM_DASH,
   addCardToDash,
   addManyCardsToDash,
@@ -25,7 +25,6 @@ import {
   type resetParameters,
   setDashCardAttributes,
   setMultipleDashCardAttributes,
-  type setParameterValue,
   tabsReducer,
   type undoRemoveCardFromDashboard,
 } from "./actions";
@@ -236,9 +235,9 @@ const draftParameterValues = createReducer(
         string,
         {
           type: string;
-          payload: PayloadFromThunkActionCreator<typeof setParameterValue>;
+          payload: { id: ParameterId; value: unknown };
         }
-      >(SET_PARAMETER_VALUE, (state, { payload: { id, value } }) =>
+      >(SET_DRAFT_PARAMETER_VALUE, (state, { payload: { id, value } }) =>
         assoc(state ?? {}, id, value),
       )
       .addCase<string, { type: string; payload: DraftParameterValuesState }>(

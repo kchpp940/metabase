@@ -1,4 +1,4 @@
-import { INITIALIZE } from "metabase/redux/dashboard";
+import { INITIALIZE, SET_PARAMETER_VALUES } from "metabase/redux/dashboard";
 import { createMockStoreDashboard } from "metabase/redux/store/mocks";
 import { createMockDashboard } from "metabase-types/api/mocks";
 
@@ -7,7 +7,9 @@ import {
   CLOSE_SIDEBAR,
   FETCH_DASHBOARD_CARD_DATA,
   REMOVE_PARAMETER,
+  SET_APPLIED_PARAMETER_VALUE,
   SET_DASHBOARD_ATTRIBUTES,
+  SET_DRAFT_PARAMETER_VALUE,
   SET_EDITING_DASHBOARD,
   SET_SIDEBAR,
   fetchCardDataAction,
@@ -424,6 +426,110 @@ describe("dashboard reducers", () => {
         },
       });
       expect(result.dashcardData).toEqual({ 5: { 2: { data: [] } } });
+    });
+  });
+
+  describe("Parameter values and draft values", () => {
+    const PARAM_ID = "param_123";
+    const DRAFT_VALUE = ["draft_value"];
+    const APPLIED_VALUE = ["applied_value"];
+
+    describe("SET_DRAFT_PARAMETER_VALUE", () => {
+      it("should only update draftParameterValues, not parameterValues", () => {
+        const stateWithExisting = reducer(initState, {
+          type: SET_DRAFT_PARAMETER_VALUE,
+          payload: { id: PARAM_ID, value: DRAFT_VALUE },
+        });
+
+        expect(stateWithExisting.draftParameterValues).toEqual({
+          [PARAM_ID]: DRAFT_VALUE,
+        });
+        expect(stateWithExisting.parameterValues).toEqual({});
+      });
+
+      it("should not affect existing parameterValues", () => {
+        const stateWithApplied = {
+          ...initState,
+          parameterValues: { [PARAM_ID]: APPLIED_VALUE },
+        };
+
+        const result = reducer(stateWithApplied, {
+          type: SET_DRAFT_PARAMETER_VALUE,
+          payload: { id: PARAM_ID, value: DRAFT_VALUE },
+        });
+
+        expect(result.draftParameterValues).toEqual({
+          [PARAM_ID]: DRAFT_VALUE,
+        });
+        expect(result.parameterValues).toEqual({
+          [PARAM_ID]: APPLIED_VALUE,
+        });
+      });
+    });
+
+    describe("SET_APPLIED_PARAMETER_VALUE", () => {
+      it("should only update parameterValues, not draftParameterValues", () => {
+        const stateWithExisting = reducer(initState, {
+          type: SET_APPLIED_PARAMETER_VALUE,
+          payload: { id: PARAM_ID, value: APPLIED_VALUE },
+        });
+
+        expect(stateWithExisting.parameterValues).toEqual({
+          [PARAM_ID]: APPLIED_VALUE,
+        });
+        expect(stateWithExisting.draftParameterValues).toEqual({});
+      });
+
+      it("should not affect existing draftParameterValues", () => {
+        const stateWithDraft = {
+          ...initState,
+          draftParameterValues: { [PARAM_ID]: DRAFT_VALUE },
+        };
+
+        const result = reducer(stateWithDraft, {
+          type: SET_APPLIED_PARAMETER_VALUE,
+          payload: { id: PARAM_ID, value: APPLIED_VALUE },
+        });
+
+        expect(result.parameterValues).toEqual({
+          [PARAM_ID]: APPLIED_VALUE,
+        });
+        expect(result.draftParameterValues).toEqual({
+          [PARAM_ID]: DRAFT_VALUE,
+        });
+      });
+    });
+
+    describe("SET_PARAMETER_VALUES", () => {
+      it("should update both parameterValues and draftParameterValues", () => {
+        const newValues = { [PARAM_ID]: "new_value" };
+
+        const result = reducer(initState, {
+          type: SET_PARAMETER_VALUES,
+          payload: newValues,
+        });
+
+        expect(result.parameterValues).toEqual(newValues);
+        expect(result.draftParameterValues).toEqual(newValues);
+      });
+
+      it("should replace both states completely", () => {
+        const stateWithOld = {
+          ...initState,
+          parameterValues: { old_param: "old_value" },
+          draftParameterValues: { old_param: "old_draft" },
+        };
+
+        const newValues = { new_param: "new_value" };
+
+        const result = reducer(stateWithOld, {
+          type: SET_PARAMETER_VALUES,
+          payload: newValues,
+        });
+
+        expect(result.parameterValues).toEqual(newValues);
+        expect(result.draftParameterValues).toEqual(newValues);
+      });
     });
   });
 });

@@ -43,8 +43,8 @@ import {
   HIDE_ADD_PARAMETER_POPOVER,
   REMOVE_PARAMETER,
   RESET_PARAMETERS,
+  SET_APPLIED_PARAMETER_VALUE,
   SET_EDITING_DASHBOARD,
-  SET_PARAMETER_VALUE,
   SET_SIDEBAR,
   SHOW_AUTO_APPLY_FILTERS_TOAST,
   addCardToDash,
@@ -239,13 +239,10 @@ export const parameterValues = createReducer(
         payload: {
           id: ParameterId;
           value: ParameterValueOrArray | undefined | null;
-          isDraft: boolean;
         };
       }
-    >(SET_PARAMETER_VALUE, (state, { payload: { id, value, isDraft } }) => {
-      if (!isDraft) {
-        state[id] = value;
-      }
+    >(SET_APPLIED_PARAMETER_VALUE, (state, { payload: { id, value } }) => {
+      state[id] = value;
     });
 
     builder.addCase<

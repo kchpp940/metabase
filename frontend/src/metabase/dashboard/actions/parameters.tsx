@@ -821,20 +821,30 @@ export const setParameterFilteringParameters = createThunkAction(
     },
 );
 
-export const SET_PARAMETER_VALUE = "metabase/dashboard/SET_PARAMETER_VALUE";
-export const setParameterValue = createThunkAction(
-  SET_PARAMETER_VALUE,
-  (parameterId: ParameterId, value: unknown) => (_dispatch, getState) => {
-    const isSettingDraftParameterValues = !getIsAutoApplyFilters(getState());
-    const isValueEmpty = isParameterValueEmpty(value);
+export const SET_DRAFT_PARAMETER_VALUE =
+  "metabase/dashboard/SET_DRAFT_PARAMETER_VALUE";
+export const SET_APPLIED_PARAMETER_VALUE =
+  "metabase/dashboard/SET_APPLIED_PARAMETER_VALUE";
 
-    return {
-      id: parameterId,
-      value: isValueEmpty ? PULSE_PARAM_EMPTY : value,
-      isDraft: isSettingDraftParameterValues,
-    };
-  },
-);
+export const setParameterValue =
+  (parameterId: ParameterId, value: unknown) =>
+  (dispatch: Dispatch, getState: GetState) => {
+    const isAutoApply = getIsAutoApplyFilters(getState());
+    const isValueEmpty = isParameterValueEmpty(value);
+    const normalizedValue = isValueEmpty ? PULSE_PARAM_EMPTY : value;
+
+    dispatch({
+      type: SET_DRAFT_PARAMETER_VALUE,
+      payload: { id: parameterId, value: normalizedValue },
+    });
+
+    if (isAutoApply) {
+      dispatch({
+        type: SET_APPLIED_PARAMETER_VALUE,
+        payload: { id: parameterId, value: normalizedValue },
+      });
+    }
+  };
 
 // Auto-apply filters
 const APPLY_DRAFT_PARAMETER_VALUES =

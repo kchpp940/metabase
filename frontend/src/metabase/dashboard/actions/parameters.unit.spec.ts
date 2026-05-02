@@ -1,6 +1,7 @@
 import { getStore } from "__support__/entities-store";
 import { getParameters } from "metabase/dashboard/selectors";
 import { mainReducers } from "metabase/reducers-main";
+import { setParameterValues } from "metabase/redux/dashboard";
 import type { State } from "metabase/redux/store";
 import {
   createMockDashboardState,
@@ -18,11 +19,13 @@ import { createMockNormalizedField } from "metabase-types/api/mocks/schema";
 
 import {
   REMOVE_PARAMETER,
+  applyDraftParameterValues,
   removeParameter,
   setOrUnsetParameterValues,
   setParameterIsMultiSelect,
   setParameterMapping,
   setParameterType,
+  setParameterValue,
 } from "./parameters";
 
 function setup(initialState: State) {
@@ -467,5 +470,167 @@ describe("setOrUnsetParameterValues", () => {
 
     const state = store.getState();
     expect(state.dashboard.parameterValues["123"]).toBe(null);
+  });
+});
+
+describe("setParameterValue and auto-apply behavior", () => {
+  const PARAM_ID = "param_123";
+  const NEW_VALUE = ["new_value"];
+  const EXISTING_VALUE = ["existing_value"];
+
+  describe("when auto-apply is disabled (non-auto-apply mode)", () => {
+    function setupNonAutoApplyState({
+      initialParameterValues = {},
+      initialDraftParameterValues = {},
+    }: {
+      initialParameterValues?: Record<string, unknown>;
+      initialDraftParameterValues?: Record<string, unknown>;
+    } = {}) {
+      const state = createMockState({
+        dashboard: createMockDashboardState({
+          dashboardId: 1,
+          dashboards: {
+            "1": createMockStoreDashboard({
+              id: 1,
+              auto_apply_filters: false,
+            }),
+          },
+          parameterValues: initialParameterValues,
+          draftParameterValues: initialDraftParameterValues,
+        }),
+      });
+      return setup(state);
+    }
+
+    it("should only update draftParameterValues, not parameterValues", async () => {
+      const store = setupNonAutoApplyState();
+
+      await store.dispatch(setParameterValue(PARAM_ID, NEW_VALUE));
+
+      const state = store.getState();
+      expect(state.dashboard.draftParameterValues[PARAM_ID]).toEqual(NEW_VALUE);
+      expect(state.dashboard.parameterValues[PARAM_ID]).toBeUndefined();
+    });
+
+    it("should not affect existing applied parameterValues", async () => {
+      const store = setupNonAutoApplyState({
+        initialParameterValues: { [PARAM_ID]: EXISTING_VALUE },
+      });
+
+      await store.dispatch(setParameterValue(PARAM_ID, NEW_VALUE));
+
+      const state = store.getState();
+      expect(state.dashboard.draftParameterValues[PARAM_ID]).toEqual(NEW_VALUE);
+      expect(state.dashboard.parameterValues[PARAM_ID]).toEqual(EXISTING_VALUE);
+    });
+  });
+
+  describe("when auto-apply is enabled", () => {
+    function setupAutoApplyState({
+      initialParameterValues = {},
+      initialDraftParameterValues = {},
+    }: {
+      initialParameterValues?: Record<string, unknown>;
+      initialDraftParameterValues?: Record<string, unknown>;
+    } = {}) {
+      const state = createMockState({
+        dashboard: createMockDashboardState({
+          dashboardId: 1,
+          dashboards: {
+            "1": createMockStoreDashboard({
+              id: 1,
+              auto_apply_filters: true,
+            }),
+          },
+          parameterValues: initialParameterValues,
+          draftParameterValues: initialDraftParameterValues,
+        }),
+      });
+      return setup(state);
+    }
+
+    it("should update both draftParameterValues and parameterValues", async () => {
+      const store = setupAutoApplyState();
+
+      await store.dispatch(setParameterValue(PARAM_ID, NEW_VALUE));
+
+      const state = store.getState();
+      expect(state.dashboard.draftParameterValues[PARAM_ID]).toEqual(NEW_VALUE);
+      expect(state.dashboard.parameterValues[PARAM_ID]).toEqual(NEW_VALUE);
+    });
+
+    it("should update existing applied parameterValues", async () => {
+      const store = setupAutoApplyState({
+        initialParameterValues: { [PARAM_ID]: EXISTING_VALUE },
+      });
+
+      await store.dispatch(setParameterValue(PARAM_ID, NEW_VALUE));
+
+      const state = store.getState();
+      expect(state.dashboard.draftParameterValues[PARAM_ID]).toEqual(NEW_VALUE);
+      expect(state.dashboard.parameterValues[PARAM_ID]).toEqual(NEW_VALUE);
+    });
+  });
+});
+
+describe("applyDraftParameterValues and setParameterValues behavior", () => {
+  const PARAM_ID = "param_123";
+  const DRAFT_VALUE = ["draft_value"];
+  const APPLIED_VALUE = ["applied_value"];
+
+  function setupState({
+    parameterValues = {},
+    draftParameterValues = {},
+    autoApplyFilters = false,
+  }: {
+    parameterValues?: Record<string, unknown>;
+    draftParameterValues?: Record<string, unknown>;
+    autoApplyFilters?: boolean;
+  } = {}) {
+    const state = createMockState({
+      dashboard: createMockDashboardState({
+        dashboardId: 1,
+        dashboards: {
+          "1": createMockStoreDashboard({
+            id: 1,
+            auto_apply_filters: autoApplyFilters,
+          }),
+        },
+        parameterValues,
+        draftParameterValues,
+      }),
+    });
+    return setup(state);
+  }
+
+  describe("applyDraftParameterValues", () => {
+    it("should sync draftParameterValues to parameterValues", async () => {
+      const store = setupState({
+        parameterValues: { [PARAM_ID]: APPLIED_VALUE },
+        draftParameterValues: { [PARAM_ID]: DRAFT_VALUE },
+      });
+
+      await store.dispatch(applyDraftParameterValues());
+
+      const state = store.getState();
+      expect(state.dashboard.parameterValues[PARAM_ID]).toEqual(DRAFT_VALUE);
+      expect(state.dashboard.draftParameterValues[PARAM_ID]).toEqual(DRAFT_VALUE);
+    });
+  });
+
+  describe("setParameterValues (used by Cancel)", () => {
+    it("should replace both parameterValues and draftParameterValues (simulating Cancel behavior)", async () => {
+      const store = setupState({
+        parameterValues: { [PARAM_ID]: APPLIED_VALUE },
+        draftParameterValues: { [PARAM_ID]: DRAFT_VALUE },
+      });
+
+      const currentParameterValues = { [PARAM_ID]: APPLIED_VALUE };
+      await store.dispatch(setParameterValues(currentParameterValues));
+
+      const state = store.getState();
+      expect(state.dashboard.parameterValues[PARAM_ID]).toEqual(APPLIED_VALUE);
+      expect(state.dashboard.draftParameterValues[PARAM_ID]).toEqual(APPLIED_VALUE);
+    });
   });
 });
