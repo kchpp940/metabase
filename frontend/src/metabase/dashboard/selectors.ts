@@ -13,6 +13,7 @@ import {
   getSavedDashboardUiParameters,
   getUnsavedDashboardUiParameters,
 } from "metabase/parameters/utils/dashboards";
+import { buildFilterImpactPreview } from "metabase/parameters/utils/filter-preview";
 import { getParameterMappingOptions as _getParameterMappingOptions } from "metabase/parameters/utils/mapping-options";
 import { getVisibleParameters } from "metabase/parameters/utils/ui";
 import type { EmbeddingParameterVisibility } from "metabase/public/lib/types";
@@ -732,4 +733,23 @@ export const getFiltersToReset = createSelector(
 export const getCanResetFilters = createSelector(
   [getFiltersToReset],
   (filtersToReset) => filtersToReset.length > 0,
+);
+
+export const getFilterImpactPreview = createSelector(
+  [
+    getDashboard,
+    getDashcards,
+    getParameters,
+    getParameterValues,
+    getDraftParameterValues,
+  ],
+  (dashboard, dashcards, parameters, parameterValues, draftParameterValues) => {
+    return buildFilterImpactPreview(
+      dashboard,
+      dashcards,
+      parameters,
+      parameterValues,
+      draftParameterValues,
+    );
+  },
 );
