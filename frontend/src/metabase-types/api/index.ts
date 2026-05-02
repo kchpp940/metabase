@@ -22,7 +22,6 @@ export * from "./email";
 export * from "./embedding-theme";
 export * from "./entity-id";
 export * from "./field";
-export * from "./filter-preview";
 export * from "./metric";
 export * from "./geojson";
 export * from "./group";
